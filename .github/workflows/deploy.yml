@@ -10,9 +10,11 @@ permissions:
   contents: read
 
 jobs:
+
   # ==========================================
   # Continuous Integration
   # ==========================================
+
   ci:
     name: Build and Test
     runs-on: ubuntu-latest
@@ -58,6 +60,7 @@ jobs:
   # ==========================================
   # Continuous Deployment
   # ==========================================
+
   deploy:
     name: Deploy to AWS EC2
 
@@ -79,21 +82,80 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Authenticate using GitHub OIDC
+      # ======================================
+      # Debug GitHub OIDC token claims
+      # ======================================
+
+      - name: Debug OIDC claims
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import json
+          import base64
+          import urllib.request
+
+          url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+          token = os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]
+
+          req = urllib.request.Request(
+              url + "&audience=sts.amazonaws.com",
+              headers={"Authorization": f"Bearer {token}"}
+          )
+
+          with urllib.request.urlopen(req) as response:
+              jwt = json.load(response)["value"]
+
+          payload = jwt.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+
+          claims = json.loads(
+              base64.urlsafe_b64decode(payload)
+          )
+
+          print("===== OIDC TOKEN CLAIMS =====")
+
+          for key in [
+              "sub",
+              "aud",
+              "iss",
+              "repository",
+              "repository_owner",
+              "ref",
+              "event_name"
+          ]:
+              print(f"{key}: {claims.get(key)}")
+
+          print("=============================")
+          PY
+
+      # ======================================
+      # AWS authentication using OIDC
+      # ======================================
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+          audience: sts.amazonaws.com
+          role-session-name: ColonVisionGitHubActions
+          retry-max-attempts: 2
 
       - name: Verify AWS identity
         run: aws sts get-caller-identity
 
-      # Authenticate Docker with Amazon ECR
+      # ======================================
+      # Amazon ECR authentication
+      # ======================================
+
       - name: Login to Amazon ECR
         uses: aws-actions/amazon-ecr-login@v2
 
+      # ======================================
       # Build and push Docker image
+      # ======================================
+
       - name: Build and push Docker image
         env:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
@@ -123,7 +185,7 @@ jobs:
               --platform linux/amd64 \
               -t "$IMAGE_URI" .
 
-            echo "Pushing image to Amazon ECR..."
+            echo "Pushing Docker image to ECR..."
 
             docker push "$IMAGE_URI"
 
@@ -131,7 +193,10 @@ jobs:
 
           echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
 
-      # Deploy using AWS Systems Manager
+      # ======================================
+      # Deploy to EC2 through AWS SSM
+      # ======================================
+
       - name: Send deployment command via SSM
         env:
           AWS_REGION: ${{ vars.AWS_REGION }}
@@ -167,7 +232,6 @@ jobs:
 
           STATUS="Pending"
 
-          # Wait up to approximately 30 minutes
           for i in $(seq 1 180); do
 
             STATUS=$(aws ssm get-command-invocation \
@@ -212,6 +276,10 @@ jobs:
           fi
 
           echo "Deployment completed successfully!"
+
+      # ======================================
+      # Deployment summary
+      # ======================================
 
       - name: Deployment summary
         run: |
