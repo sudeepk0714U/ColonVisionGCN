@@ -318,3 +318,36 @@ class HeatmapTests(TestCase):
         summary, images = inference.analyze(image)
         self.assertEqual(summary["mirror_correlation"], 1)
         self.assertEqual(summary["focus"], "Upper left")
+
+
+class RecoveryTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.code = self.client.post("/api/auth/register", CREDENTIALS).json()["recovery_code"]
+        self.other = Client()
+        self.payload = dict(email=CREDENTIALS["email"], code=self.code.lower(),
+                            password="Durable-fern-3941!", confirm="Durable-fern-3941!")
+
+    def test_recovery_requires_reauthentication(self):
+        url = "/api/auth/recovery"
+        self.assertEqual(self.other.post(url, CREDENTIALS).status_code, 401)
+        self.assertEqual(self.client.post(url, {"password": "wrong"}).status_code, 400)
+        self.assertEqual(self.client.post(url, CREDENTIALS).json()["recovery_code"], self.code)
+        self.assertNotIn("recovery_code", self.client.get("/api/session").json())
+
+    def test_invalid_reset(self):
+        url = "/api/auth/reset"
+        for changes in ({"code": "X"*32}, {"email": "other@example.org"},
+                        {"confirm": "mismatch"}, {"password": "123", "confirm": "123"}):
+            self.assertEqual(self.other.post(url, self.payload | changes).status_code, 400)
+        self.assertTrue(User.objects.get().check_password(CREDENTIALS["password"]))
+
+    def test_reset_rotates_code_and_invalidates_sessions(self):
+        url = "/api/auth/reset"
+        response = self.other.post(url, self.payload)
+        self.assertNotEqual(response.json()["recovery_code"], self.code)
+        self.assertEqual(self.other.post(url, self.payload).status_code, 400)
+        self.assertIsNone(self.client.get("/api/session").json()["email"])
+        self.assertEqual(self.client.post("/api/auth/login", CREDENTIALS).status_code, 401)
+        self.assertEqual(self.client.post("/api/auth/login", self.payload).status_code, 200)
+        self.assertEqual(User.objects.get().email, "")

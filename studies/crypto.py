@@ -19,3 +19,13 @@ def seal(context, value):
 
 def unseal(context, data):
     return json.loads(AESGCM(settings.DATA_KEY).decrypt(data[:12], data[12:], context.encode()))
+
+
+def recovery_code(user):
+    """A 160-bit backup credential that rotates whenever the password hash changes."""
+    import base64
+
+    message = f"colonxai:recovery:v1:{user.pk}:{user.username}:{user.password}"
+    digest = hmac.digest(settings.SECRET_KEY.encode(), message.encode(), "sha256")
+    code = base64.b32encode(digest[:20]).decode()
+    return "-".join(code[i:i + 4] for i in range(0, len(code), 4))

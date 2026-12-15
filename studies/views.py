@@ -1,3 +1,4 @@
+import hmac
 import logging
 from io import BytesIO
 
@@ -15,7 +16,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 from PIL import Image
 
 from . import explanations, guardrails, inference
-from .crypto import login_id, seal, unseal
+from .crypto import login_id, recovery_code, seal, unseal
 from .models import Profile, Study
 
 logger = logging.getLogger(__name__)
@@ -45,12 +46,39 @@ def session(request):
     return session_info(request)
 
 
-def session_info(request):
+def session_info(request, **extra):
     email = None
     if request.user.is_authenticated:
         email = unseal(f"email:{request.user.pk}", request.user.profile.email)
-    return JsonResponse({"email": email, "ai": explanations.provider() if email else None,
+    return JsonResponse({**extra, "email": email, "ai": explanations.provider() if email else None,
                          "guardrails": bool(guardrails.policy_id()), "ready": settings.MODEL_PATH.is_file()})
+
+
+def reset_password(request):
+    email = request.POST.get("email", "").strip().lower()
+    code = request.POST.get("code", "").strip().replace("-", "").upper()
+    invalid = error("Check the email and recovery code, or contact the administrator.")
+    if not code.isascii() or len(code) != 32 or not email or len(email) > 254:
+        return invalid
+    user = User.objects.filter(username=login_id(email), is_active=True).first()
+    if not user or not user.has_usable_password() or not hmac.compare_digest(
+        code, recovery_code(user).replace("-", "")
+    ):
+        return invalid
+    password = request.POST.get("password", "")
+    if not password or len(password) > 256 or password != request.POST.get("confirm"):
+        return error("Enter matching passwords of up to 256 characters.")
+    try:
+        user.email = email  # Used for similarity validation only.
+        validate_password(password, user)
+    except ValidationError as exc:
+        return error(exc.messages[0])
+    old_hash = user.password
+    user.set_password(password)
+    # Consume the credential atomically, even on concurrent reset requests.
+    if not User.objects.filter(pk=user.pk, password=old_hash, is_active=True).update(password=user.password):
+        return invalid
+    return JsonResponse({"recovery_code": recovery_code(user)})
 
 
 @require_POST
@@ -58,10 +86,19 @@ def account(request, action):
     if action == "logout":
         logout(request)
         return session_info(request)
-    if action not in ("login", "register"):
+    if action not in ("login", "register", "reset", "recovery"):
         return error("Unknown action.", 404)
     if limited("auth:" + request.META["REMOTE_ADDR"], 12):
         return error("Too many attempts. Try again in a minute.", 429)
+    if action == "reset":
+        return reset_password(request)
+    if action == "recovery":
+        if not request.user.is_authenticated:
+            return error("Sign in again to view your code.", 401)
+        current = request.POST.get("password", "")
+        if not current or len(current) > 256 or not request.user.check_password(current):
+            return error("Check your current password.")
+        return JsonResponse({"recovery_code": recovery_code(request.user)})
     email = request.POST.get("email", "").strip().lower()
     password = request.POST.get("password", "")
     if not password or len(password) > 256 or len(email) > 254:
@@ -84,6 +121,8 @@ def account(request, action):
         return error("Unable to create this account. Try signing in instead.")
     login(request, user)
     request.session.set_expiry(1209600 if request.POST.get("remember") == "yes" else 0)
+    if action == "register":
+        return session_info(request, recovery_code=recovery_code(user))
     return session_info(request)
 
 

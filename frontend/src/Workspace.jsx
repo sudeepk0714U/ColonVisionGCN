@@ -15,7 +15,8 @@ import {
   LogOut,
   ScanLine,
   ShieldCheck,
-  Sparkles,
+  Download,
+  KeyRound,
   Trash2,
   UploadCloud,
   X,
@@ -146,6 +147,25 @@ function NewStudy({ session, leave, onResult }) {
               </button>
             </div>
           </ImageViewer>
+        </div>
+        <section className="panel setup">
+          <div className="source-info">
+            <small>Image source</small>
+            <h2>
+              {selection?.file
+                ? 'Local upload'
+                : selection
+                  ? 'Sample ' + String(selection.sample + 1).padStart(2, '0')
+                  : 'No image selected'}
+            </h2>
+            <p>
+              {selection?.file
+                ? 'Only upload de-identified images.'
+                : demo
+                  ? 'Choose a sample to preview it in the viewer.'
+                  : 'Upload an image or select a sample below.'}
+            </p>
+          </div>
           <section className="filmstrip">
             <div className="row">
               <h2>
@@ -177,49 +197,6 @@ function NewStudy({ session, leave, onResult }) {
               ))}
             </div>
           </section>
-        </div>
-        <section className="panel setup">
-          <div className="feature">
-            <div className="eyebrow">Endoscopy</div>
-            <h2>
-              Analysis
-              <br />
-              overview
-            </h2>
-          </div>
-          <div className="pipeline">
-            <div>
-              <span>
-                <Layers3 />
-              </span>
-              <div>
-                <h3>Classification</h3>
-                <p>ViT-Small ranks six image classes.</p>
-              </div>
-            </div>
-            <div>
-              <span>
-                <ScanEye />
-              </span>
-              <div>
-                <h3>Visual evidence</h3>
-                <p>Inspect a multi-layer Grad-CAM heatmap alongside the original.</p>
-              </div>
-            </div>
-            <div>
-              <span>
-                <Sparkles />
-              </span>
-              <div>
-                <h3>{session.ai ? 'Analysis chat' : 'Model summary'}</h3>
-                <p>
-                  {session.ai
-                    ? 'Ask follow-up questions about your results.'
-                    : 'Review the scores in plain language.'}
-                </p>
-              </div>
-            </div>
-          </div>
           <div className="run-area">
             {!session.ready && (
               <p role="alert">The trained checkpoint is missing from this server.</p>
@@ -251,6 +228,41 @@ function NewStudy({ session, leave, onResult }) {
         </section>
       </div>
     </div>
+  )
+}
+
+function ExportSummary({ result }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function download() {
+    setBusy(true)
+    setFailed(false)
+    try {
+      const { summaryPdf } = await import('./summary')
+      const blob = new Blob([await summaryPdf(result)], { type: 'application/pdf' })
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(blob)
+      link.download = 'ColonXAI-' + (result.id?.slice(0, 8) || 'demo') + '.pdf'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+    } catch {
+      setFailed(true)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button
+      className="outline export"
+      onClick={download}
+      disabled={busy}
+      aria-label={failed ? 'PDF failed. Retry download' : 'Download PDF summary'}
+      title="Includes images and scores. Keep this unencrypted PDF private."
+    >
+      {busy ? <LoaderCircle className="spin" /> : <Download />}
+      {failed ? 'Retry PDF' : 'PDF'}
+      <span> summary</span>
+    </button>
   )
 }
 
@@ -286,13 +298,16 @@ function Result({ session, result, update, reset, fromHistory, back }) {
               <ArrowLeft />
             </button>
           )}
-          <h1>Analysis results</h1>
+          <h1>Results</h1>
           <span>{result.created ? date(result.created) : 'Unsaved demo'}</span>
         </div>
-        <button className="outline" onClick={reset}>
-          <Plus />
-          New analysis
-        </button>
+        <div className="actions">
+          <ExportSummary result={result} />
+          <button className="outline" onClick={reset}>
+            <Plus />
+            New analysis
+          </button>
+        </div>
       </div>
       <div className="columns results">
         <ImageViewer src={result.original} result={result} busy={rerunning} />
@@ -505,7 +520,7 @@ function Archive({ open, reset }) {
   )
 }
 
-export default function Workspace({ session, leave, openHelp, brand }) {
+export default function Workspace({ recover, session, leave, openHelp, brand }) {
   const [page, setPage] = useState('new')
   const [result, setResult] = useState(null)
   const [menu, setMenu] = useState(false)
@@ -578,6 +593,14 @@ export default function Workspace({ session, leave, openHelp, brand }) {
               {menu && (
                 <div className="panel">
                   <strong>{session.email}</strong>
+                  <button
+                    onClick={() => {
+                      setMenu(false)
+                      recover()
+                    }}
+                  >
+                    <KeyRound /> Recovery code
+                  </button>
                   <button onClick={() => leave().catch((e) => setError(e.message))}>
                     <LogOut />
                     Sign out

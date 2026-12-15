@@ -1,6 +1,12 @@
 # ColonXAI web workspace
 
-Django serves a same-origin React application at [127.0.0.1:8000](http://127.0.0.1:8000/). Choose **Explore demo** to run the six bundled test examples without saving them. Choose **Create account** for private uploads, saved results and private conversations about each analysis. The account icon opens the sign-out menu.
+Django serves a same-origin React application at [127.0.0.1:8000](http://127.0.0.1:8000/). Choose **Explore demo** to run the six bundled test examples without saving them. Choose **Create account** for private uploads, saved results and private conversations about each analysis. The account icon opens the recovery code and sign-out menu.
+
+## Password recovery and PDF summaries
+
+Store the recovery code shown after registration in a password manager. Existing users can open **Account → Recovery code** and confirm their current password to view it. On the sign-in page, select **Forgot password?**, enter your email and saved code, and choose a new password. The previous code and login sessions become invalid. Save the replacement code before signing in again. Recovery requires no email service. If both credentials are lost, seek administrator assistance with identity verification.
+
+Open a result, including a saved study from History, and choose **PDF summary**. The browser generates a one-page PDF with image previews, available heatmap, class scores and interpretation limits. Account email and chat are omitted. The downloaded file is unencrypted and remains on the device after the study is deleted.
 
 ## Start this checkout
 
@@ -67,7 +73,7 @@ The notebook GCN builds graphs over cohorts of embeddings using a fitted PCA tra
 - Keep `.env` out of Git and backed up securely, separate from `db.sqlite3`. Losing `DATA_KEY` loses access to encrypted fields. Changing `DJANGO_SECRET_KEY` also changes the keyed email lookup and requires an account migration. The initializer refuses to overwrite existing keys or initialize over a database.
 - Emails, re-encoded images, heatmaps, scores, peak locations and AI text use [AES-256-GCM](https://cryptography.io/en/latest/hazmat/primitives/aead/) with random nonces and context binding. Django uses Argon2 for passwords. Database IDs, ownership relationships, timestamps and session metadata are outside field encryption. Anyone with both database and keys can decrypt records.
 - Uploaded JPEGs and PNGs are limited to 10 MB, 16 megapixels and a minimum side length of 32 pixels. The stored preview is a JPEG with a maximum side of 1440 pixels. File metadata and names are discarded. Any identifying text burned into pixels will remain visible. **History** lets the owner remove a saved analysis. Deletion does not erase backups.
-- This local server uses HTTP on loopback. Before network deployment configure TLS, set `HTTPS=1` and `ALLOWED_HOSTS` to your comma-separated hosts, use a production WSGI server, enforce request limits upstream, and review [Django deployment settings](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/). Use managed secret storage and a shared rate limiter for multiple workers. Current throttling is per process. Account registration is open and email verification and password recovery are not configured.
+- This local server uses HTTP on loopback. Before network deployment configure TLS, set `HTTPS=1` and `ALLOWED_HOSTS` to your comma-separated hosts, use a production WSGI server, enforce request limits upstream, and review [Django deployment settings](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/). Use managed secret storage and a shared rate limiter for multiple workers. Current throttling is per process. Account registration is open and email verification is not configured.
 
 ## Verification
 

@@ -524,83 +524,12 @@ body:has(dialog.expanded[open]) {
 .setup {
   overflow: auto;
 }
-.feature {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: var(--pad);
-  background: radial-gradient(ellipse at 80% 30%, #12404a, #0d1f28);
-  height: clamp(122px, 20dvh, 215px);
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--line);
-}
-.feature::after {
-  content: '';
-  position: absolute;
-  right: 4%;
-  top: 0;
-  height: 132%;
-  aspect-ratio: 4/5;
-  max-width: 52%;
-  background: url('./anatomy.png') center top/contain no-repeat;
-  mask-image: radial-gradient(ellipse 54% 53% at 50% 37%, #000 55%, transparent 95%);
-  filter: hue-rotate(-34deg) saturate(0.8) contrast(1.23);
-  mix-blend-mode: screen;
-  animation: breathe 8s ease-in-out infinite;
-  z-index: -1;
-}
-.feature h2 {
-  font-size: clamp(22px, 1.85vw, 31px);
-  line-height: 1.2;
-  letter-spacing: -0.04em;
-  margin-top: 13px;
-}
-.feature .eyebrow {
-  font: 11px var(--mono);
-  letter-spacing: 0.12em;
-}
-.feature .eyebrow::before {
-  width: 16px;
-}
-.pipeline {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  padding: 0 var(--pad);
-}
-.pipeline > div {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 13px;
-  padding: 16px 0;
-}
-.pipeline > div + div {
-  border-top: 1px solid var(--line);
-}
-.pipeline span {
-  width: 34px;
-  height: 34px;
-  background: #1c2d36;
-  color: #74d5d3;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  flex-shrink: 0;
-}
-.pipeline svg {
-  width: 18px;
-}
-.pipeline h3,
 .scores h3 {
   font-size: 14px;
   font-weight: 690;
   letter-spacing: -0.01em;
 }
-.pipeline p,
+
 .cam-summary p,
 .cam-note {
   font-size: 13px;
@@ -871,15 +800,6 @@ footer span {
   footer {
     height: 38px;
   }
-  .feature {
-    height: 124px;
-  }
-  .pipeline > div {
-    padding: 12px 0;
-  }
-  .pipeline p {
-    line-height: 1.4;
-  }
   .score {
     margin-top: 12px;
   }
@@ -970,23 +890,6 @@ footer span {
   }
   .hint {
     margin-top: 0;
-  }
-  .feature {
-    display: none;
-  }
-  .pipeline {
-    flex-direction: row;
-    gap: 16px;
-    padding: 0 16px;
-  }
-  .pipeline > div {
-    align-items: flex-start;
-  }
-  .pipeline > div + div {
-    border: none;
-  }
-  .pipeline span {
-    display: none;
   }
   .page-title {
     height: 66px;
@@ -1087,16 +990,6 @@ footer span {
   }
   .results .stage {
     min-height: clamp(270px, 44dvh, 430px);
-  }
-  .pipeline {
-    flex-direction: column;
-    gap: 0;
-  }
-  .pipeline > div + div {
-    border-top: 1px solid var(--line);
-  }
-  .pipeline span {
-    display: grid;
   }
   .run-area {
     padding: 13px;

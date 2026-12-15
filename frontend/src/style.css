@@ -354,48 +354,6 @@ dialog h3 {
 dialog .row button {
   padding: 5px;
 }
-.showcase {
-  position: relative;
-  isolation: isolate;
-  grid-area: 1/1;
-  border-right: 1px solid var(--line);
-  overflow: hidden;
-  background: radial-gradient(ellipse at 50% 30%, #113c44, #08171e 62%, #080f16);
-  color: white;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  container-type: size;
-}
-.anatomy {
-  position: absolute;
-  z-index: -1;
-  width: min(95%, 65cqh);
-  aspect-ratio: 4/5;
-  top: 44%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: url('./anatomy.png') center/cover no-repeat;
-  mask-image:
-    linear-gradient(to bottom, transparent, #000 7%, #000 72%, transparent 95%),
-    linear-gradient(to right, transparent, #000 8%, #000 91%, transparent);
-  mask-composite: intersect;
-  animation: float 8s ease-in-out infinite;
-  transition: filter 0.7s;
-  filter: hue-rotate(-33deg) saturate(0.75) contrast(1.2);
-  mix-blend-mode: screen;
-}
-.slide-1 .anatomy {
-  filter: hue-rotate(-12deg) contrast(1.2);
-}
-.slide-2 .anatomy {
-  filter: hue-rotate(-49deg) contrast(1.2);
-}
-@keyframes float {
-  50% {
-    transform: translate(-50%, -49%) scale(1.022);
-  }
-}
 .beam {
   position: absolute;
   width: 100%;
@@ -419,153 +377,6 @@ dialog .row button {
   78% {
     top: 65%;
     opacity: 0;
-  }
-}
-.target {
-  width: 13px;
-  height: 13px;
-  border-radius: 100%;
-  position: absolute;
-  background: white;
-  top: 18%;
-  left: 33%;
-  box-shadow: 0 0 12px 4px #00eaff;
-}
-.target::after,
-.target::before {
-  position: absolute;
-  content: '';
-  inset: -11px;
-  border-radius: inherit;
-  border: 1px solid #c4ffffdb;
-  background: #efffff19;
-}
-.target::after {
-  animation: ring 3.3s ease-out infinite;
-}
-.second {
-  left: 79%;
-  top: 46%;
-}
-.second::after {
-  animation-delay: -1.5s;
-}
-@keyframes ring {
-  from {
-    transform: scale(0.7);
-  }
-  to {
-    transform: scale(2);
-    opacity: 0;
-  }
-}
-.paused .anatomy,
-.paused .beam,
-.paused .target::after {
-  animation-play-state: paused;
-}
-.showcase button {
-  color: white;
-  border-radius: 50%;
-  border: 1px solid #ffffff4a;
-  width: 41px;
-  height: 41px;
-  background: #ffffff09;
-}
-.showcase button:hover {
-  background: #ffffff22;
-}
-.showcase .motion {
-  position: absolute;
-  top: 4.5%;
-  right: 25px;
-  width: 34px;
-  height: 34px;
-  background-color: #06182060;
-}
-.motion svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-.copy {
-  padding: 0 8% min(5cqh, 65px);
-  background: linear-gradient(transparent, #070e14aa 70%);
-}
-.eyebrow {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  letter-spacing: 0.17em;
-  text-transform: uppercase;
-  color: #61e4d3;
-  font-weight: 650;
-  font-size: 11px;
-}
-.eyebrow::before {
-  content: '';
-  height: 2px;
-  width: 27px;
-  background: currentColor;
-}
-.copy h2 {
-  margin: 14px 0 12px;
-  font-size: clamp(29px, 5.8cqw, 53px);
-  font-weight: 750;
-}
-.copy p {
-  color: #b1c6cc;
-  font-size: clamp(15px, 2.44cqw, 18px);
-  max-width: 29em;
-  text-wrap: pretty;
-}
-.slide-controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: clamp(18px, 3.6cqh, 45px);
-}
-.slide-controls button[aria-label='Previous feature'] {
-  margin-left: auto;
-}
-.slide-controls button[aria-pressed] {
-  width: 9px;
-  height: 32px;
-  background: transparent;
-  border: none;
-  transition: width 0.35s;
-}
-.slide-controls button[aria-pressed]::after {
-  content: '';
-  display: block;
-  width: 100%;
-  height: 7px;
-  border-radius: 4px;
-  background: #ffffff55;
-}
-.slide-controls button[aria-pressed='true'] {
-  width: 32px;
-}
-.slide-controls button[aria-pressed='true']::after {
-  background: #fff;
-}
-@container (height < 790px) {
-  .anatomy {
-    width: min(93%, 60cqh);
-    top: 43%;
-  }
-  .copy {
-    padding-bottom: 4cqh;
-  }
-  .copy h2 {
-    font-size: min(5.7cqw, 5cqh);
-    margin: 10px 0 8px;
-  }
-  .copy p {
-    font-size: 15px;
-  }
-  .slide-controls {
-    margin-top: 16px;
   }
 }
 @media (max-height: 820px) {
@@ -612,7 +423,7 @@ dialog .row button {
     padding: 0;
     background: var(--bg);
   }
-  .showcase {
+  .plate {
     display: none;
   }
   .sign {
@@ -644,57 +455,10 @@ dialog .row button {
     transition-duration: 0.01ms !important;
   }
 }
-@media (max-width: 760px) and (min-height: 740px) {
-  .sign {
-    padding-top: 18px;
-  }
-  .sign .brand {
-    padding: 20px 16px;
-    background: #0d222a;
-    color: #fff;
-    position: relative;
-    overflow: hidden;
-    border-radius: 18px;
-    font-size: 23px;
-  }
-  .sign .brand span {
-    color: #60e4cd;
-  }
-  .sign .brand::after {
-    content: '';
-    position: absolute;
-    height: 134%;
-    aspect-ratio: 4/5;
-    top: -4%;
-    right: 10px;
-    background: url('./anatomy.png') center/cover;
-    mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
-    filter: hue-rotate(-35deg);
-    mix-blend-mode: screen;
-    animation: breathe 6s ease-in-out infinite;
-  }
-}
-
 [hidden] {
   display: none !important;
 }
 :root {
   scrollbar-color: #405261 transparent;
   scrollbar-width: thin;
-}
-@keyframes breathe {
-  50% {
-    transform: scale(1.04);
-  }
-}
-.showcase::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  background-image:
-    linear-gradient(#81ffed0a 1px, transparent 1px),
-    linear-gradient(90deg, #81ffed0a 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: linear-gradient(transparent, #000 30%, transparent 80%);
 }
