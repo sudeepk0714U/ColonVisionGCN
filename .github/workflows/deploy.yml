@@ -1,0 +1,224 @@
+name: CI and EC2 deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # ==========================================
+  # Continuous Integration
+  # ==========================================
+  ci:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Build React frontend
+        run: npm run build --prefix frontend
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install CPU-only PyTorch
+        run: |
+          pip install torch torchvision \
+            --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install Python dependencies
+        run: pip install -r requirements-web.txt
+
+      - name: Django checks and tests
+        env:
+          DJANGO_SECRET_KEY: test-only-key-not-for-production
+          DATA_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+        run: |
+          python manage.py check
+          python manage.py test
+
+  # ==========================================
+  # Continuous Deployment
+  # ==========================================
+  deploy:
+    name: Deploy to AWS EC2
+
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    permissions:
+      id-token: write
+      contents: read
+
+    concurrency:
+      group: colonvision-production
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Authenticate using GitHub OIDC
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      # Authenticate Docker with Amazon ECR
+      - name: Login to Amazon ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Build and push Docker image
+      - name: Build and push Docker image
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          ECR_REPOSITORY: colonvision-web
+
+        run: |
+          set -euo pipefail
+
+          IMAGE_URI="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPOSITORY}:${GITHUB_SHA}"
+
+          echo "Docker image: $IMAGE_URI"
+
+          if aws ecr describe-images \
+            --repository-name "$ECR_REPOSITORY" \
+            --image-ids imageTag="$GITHUB_SHA" \
+            --region "$AWS_REGION" > /dev/null 2>&1; then
+
+            echo "Image already exists in ECR."
+            echo "Skipping Docker build and push."
+
+          else
+
+            echo "Building Docker image..."
+
+            docker build \
+              --platform linux/amd64 \
+              -t "$IMAGE_URI" .
+
+            echo "Pushing image to Amazon ECR..."
+
+            docker push "$IMAGE_URI"
+
+          fi
+
+          echo "IMAGE_URI=$IMAGE_URI" >> "$GITHUB_ENV"
+
+      # Deploy using AWS Systems Manager
+      - name: Send deployment command via SSM
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          MODEL_BUCKET: ${{ vars.MODEL_BUCKET }}
+          MODEL_KEY: ${{ vars.MODEL_KEY }}
+
+        run: |
+          set -euo pipefail
+
+          echo "Deploying image: $IMAGE_URI"
+          echo "Target EC2 instance: $EC2_INSTANCE_ID"
+
+          printf -v COMMAND \
+            'env AWS_REGION=%q IMAGE_URI=%q MODEL_BUCKET=%q MODEL_KEY=%q bash /opt/colonvision/deploy.sh' \
+            "$AWS_REGION" "$IMAGE_URI" "$MODEL_BUCKET" "$MODEL_KEY"
+
+          jq -n --arg c "$COMMAND" \
+            '{commands:[$c],executionTimeout:["1800"]}' \
+            > params.json
+
+          COMMAND_ID=$(aws ssm send-command \
+            --region "$AWS_REGION" \
+            --instance-ids "$EC2_INSTANCE_ID" \
+            --document-name AWS-RunShellScript \
+            --timeout-seconds 600 \
+            --parameters file://params.json \
+            --comment "ColonVisionGCN deployment ${GITHUB_SHA}" \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          STATUS="Pending"
+
+          # Wait up to approximately 30 minutes
+          for i in $(seq 1 180); do
+
+            STATUS=$(aws ssm get-command-invocation \
+              --region "$AWS_REGION" \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --query Status \
+              --output text 2>/dev/null || echo Pending)
+
+            echo "Attempt $i/180 - Deployment status: $STATUS"
+
+            case "$STATUS" in
+              Success)
+                break
+                ;;
+              Failed|Cancelled|TimedOut|Cancelling)
+                break
+                ;;
+            esac
+
+            sleep 10
+
+          done
+
+          echo "Fetching deployment logs..."
+
+          aws ssm get-command-invocation \
+            --region "$AWS_REGION" \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$EC2_INSTANCE_ID" \
+            --query '{
+              Status:Status,
+              ResponseCode:ResponseCode,
+              Output:StandardOutputContent,
+              Error:StandardErrorContent
+            }' \
+            --output json
+
+          if [ "$STATUS" != "Success" ]; then
+            echo "Deployment failed with status: $STATUS"
+            exit 1
+          fi
+
+          echo "Deployment completed successfully!"
+
+      - name: Deployment summary
+        run: |
+          echo "## ColonVisionGCN Deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Status: Successful" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Docker image: $IMAGE_URI" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Region: ${{ vars.AWS_REGION }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- EC2 instance: ${{ vars.EC2_INSTANCE_ID }}" >> "$GITHUB_STEP_SUMMARY"

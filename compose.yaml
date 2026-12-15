@@ -1,0 +1,30 @@
+services:
+  web:
+    image: ${IMAGE_URI:?IMAGE_URI is required}
+    restart: unless-stopped
+
+    env_file: .env
+
+    environment:
+      VIT_WEIGHTS: /models/best_vit_small.pth
+      SQLITE_PATH: /data/db.sqlite3
+
+    volumes:
+      - ./model:/models:ro
+      - ./data:/data
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
