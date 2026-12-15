@@ -1,0 +1,14 @@
+Django[argon2]>=5.2.15,<5.3
+cryptography>=46,<52
+python-dotenv>=1.2,<2
+whitenoise>=6.9,<7
+httpx>=0.28,<1
+openai>=2,<4
+Pillow>=12.2
+numpy
+opencv-python
+torch>=2.6
+torchvision
+timm>=1.0
+grad-cam>=1.5.5
+boto3>=1.40,<2

@@ -22,3 +22,10 @@ plots/
 
 # Environment files
 .env
+
+# Web application
+node_modules/
+frontend/dist/
+*.sqlite3*
+.env.*
+!.env.example
