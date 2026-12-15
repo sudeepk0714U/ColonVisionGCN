@@ -520,7 +520,7 @@ function Archive({ open, reset }) {
   )
 }
 
-export default function Workspace({ recover, session, leave, openHelp, brand }) {
+export default function Workspace({ themeToggle, recover, session, leave, openHelp, brand }) {
   const [page, setPage] = useState('new')
   const [result, setResult] = useState(null)
   const [menu, setMenu] = useState(false)
@@ -569,6 +569,7 @@ export default function Workspace({ recover, session, leave, openHelp, brand }) 
             <i />
             {session.ready ? 'Model ready' : 'Model offline'}
           </span>
+          {themeToggle}
           <button aria-label="Help" onClick={openHelp}>
             <CircleHelp />
           </button>

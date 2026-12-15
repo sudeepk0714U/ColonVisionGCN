@@ -18,6 +18,7 @@ import { api } from './api'
 import mark from './mark.svg'
 import Workspace from './Workspace'
 import Recovery from './Recovery'
+import ThemeToggle, { useTheme } from './ThemeToggle'
 import './edition.css'
 
 function Brand() {
@@ -111,7 +112,7 @@ function Help({ close }) {
   )
 }
 
-function Auth({ onStart, openHelp, session, initial, recover }) {
+function Auth({ themeToggle, onStart, openHelp, session, initial, recover }) {
   const [register, setRegister] = useState(initial)
   const [visible, setVisible] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -131,7 +132,10 @@ function Auth({ onStart, openHelp, session, initial, recover }) {
   return (
     <main className="auth">
       <section className="sign">
-        <Brand />
+        <div className="sign-header">
+          <Brand />
+          {themeToggle}
+        </div>
         <div className="form-area">
           <form onSubmit={submit} className="entrance" key={register}>
             <h1>{register ? 'Create account' : 'Sign in'}</h1>
@@ -227,6 +231,8 @@ function Auth({ onStart, openHelp, session, initial, recover }) {
 }
 
 function App() {
+  const theme = useTheme()
+  const themeToggle = <ThemeToggle {...theme} />
   const [session, setSession] = useState(null)
   const [recovery, setRecovery] = useState(null)
   const [help, setHelp] = useState(false)
@@ -266,12 +272,14 @@ function App() {
     <>
       {session.email || session.demo ? (
         <Workspace
+          themeToggle={themeToggle}
           recover={() => setRecovery({ mode: 'view' })}
           {...{ session, leave, openHelp }}
           brand={<Brand />}
         />
       ) : (
         <Auth
+          themeToggle={themeToggle}
           {...{ session, openHelp }}
           recover={() => setRecovery({ mode: 'reset' })}
           onStart={({ recovery_code, ...next }) => {
