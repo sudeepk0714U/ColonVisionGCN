@@ -29,3 +29,5 @@ frontend/dist/
 *.sqlite3*
 .env.*
 !.env.example
+model/
+data/

@@ -46,7 +46,9 @@ STATIC_URL = "/assets/"
 STATIC_ROOT = BASE_DIR / "frontend/dist/assets"
 DATABASES = {"default": {
     "ENGINE": "django.db.backends.sqlite3",
-    "NAME": BASE_DIR / "db.sqlite3",
+    "NAME": Path(
+        os.getenv("SQLITE_PATH", BASE_DIR / "db.sqlite3")
+    ),
 }}
 # Keep accepted image uploads in memory, never in unencrypted temporary files.
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
